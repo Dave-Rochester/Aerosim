@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><title>Sign up | Aerosim</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/style.css"></head><body>
+<main class="card"><h1>Become a playtester</h1><p>Create your Aerosim account. We will email you a link to verify your address.</p>
+<form id="signup" novalidate>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Password<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required></label>
+<p class="msg" id="msg" role="alert"></p><button class="btn" type="submit">Sign up</button></form>
+<p class="note" id="testnote" hidden>Test build: do not use a password you use anywhere else.</p>
+<p class="note" id="demo" hidden>Demo mode: sign-ups are not being saved yet. Add your Apps Script URL in js/config.js.</p>
+<p style="margin-top:2rem"><a href="index.html">Back to Aerosim</a></p></main>
+<script src="js/config.js"></script><script src="js/main.js"></script></body></html>
