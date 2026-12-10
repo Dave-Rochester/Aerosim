@@ -1,3 +1,1 @@
-// ENDPOINT: your Google Apps Script Web App URL. Leave empty for demo mode (nothing is saved).
-// PASSWORD_MODE: "plain" saves readable passwords (TEST BUILD ONLY). Change to "hashed" before real sign-ups.
-window.AEROSIM = { ENDPOINT: "", PASSWORD_MODE: "plain" };
+window.AEROSIM = { ENDPOINT: "https://script.google.com/macros/s/AKfycby9HqRZ4GBKF2kZs0rnxsAxGfc9qsAQqCgCXzi6zrbNp5_1Qf0qxHr36TJ-jgQBUGPB/exec", PASSWORD_MODE: "plain" };
