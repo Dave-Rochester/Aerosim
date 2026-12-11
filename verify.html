@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><title>Verify your email | Aerosim</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/style.css"></head><body>
+<main class="card"><h1>Verify your email</h1><p>We emailed a 6-digit code to the address you entered. Enter it below. It can take a few minutes to arrive, so check your spam folder too.</p>
+<form id="verify" novalidate>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Verification code<input class="code" type="text" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+<p class="msg" id="vmsg" role="alert"></p><button class="btn" type="submit">Verify</button></form>
+<p class="note" id="demo" hidden>Demo mode: codes are not being checked yet. Add your Apps Script URL in js/config.js.</p>
+<p style="margin-top:2rem">Did not get a code? <a href="signup.html">Sign up again</a> with the same email to receive a new one.</p></main>
+<script src="js/config.js"></script><script src="js/main.js"></script></body></html>
