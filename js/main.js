@@ -34,7 +34,7 @@ function drawFlake(ctx, f) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(110,140,185,.6)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); ctx.stroke(); return;
   }
-  ctx.strokeStyle = 'rgba(115,155,210,1)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // six-armed crystal, slowly turning
+  ctx.strokeStyle = 'rgba(110,140,185,1)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // six-armed crystal, slowly turning
   ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.beginPath();
   for (let k = 0; k < 6; k++) {
     ctx.moveTo(0, 0); ctx.lineTo(0, -f.r);
