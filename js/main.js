@@ -1,4 +1,5 @@
 const cfg = window.AEROSIM || {};
+const hasEndpoint = /^https:\/\/script\.google\.com\//.test(cfg.ENDPOINT || ''); // false while ENDPOINT is empty or still the placeholder
 const verifyOn = cfg.VERIFICATION !== false; // set VERIFICATION: false in config.js to skip the code step
 const safe = n => ({ get: k => { try { return window[n].getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { window[n].setItem(k, v); } catch (e) {} } });
 const local = safe('localStorage'), session = safe('sessionStorage');
@@ -34,7 +35,7 @@ function drawFlake(ctx, f) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(110,140,185,.6)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); ctx.stroke(); return;
   }
-  ctx.strokeStyle = 'rgba(110,140,185,1)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // six-armed crystal, slowly turning
+  ctx.strokeStyle = 'rgba(115,155,210,1)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // six-armed crystal, slowly turning
   ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.beginPath();
   for (let k = 0; k < 6; k++) {
     ctx.moveTo(0, 0); ctx.lineTo(0, -f.r);
@@ -71,40 +72,49 @@ function setTheme(t) { root.dataset.theme = t; local.set('aerosim_theme', t); sn
 root.dataset.theme = local.get('aerosim_theme') === 'normal' ? 'normal' : 'christmas'; // Christmas is the default
 snow(root.dataset.theme === 'christmas');
 
-const audio = new Audio(); audio.preload = 'none'; audio.loop = true; audio.src = cfg.MUSIC || 'audio/music.mp4';
+// Tries the file named in config.js first, then common names in /audio, and says on the switch if none is found.
+const SRC = [cfg.MUSIC, 'audio/music.mp3', 'audio/music.mp4', 'audio/music.m4a'].filter((u, i, l) => u && l.indexOf(u) === i);
+let srcIdx = 0, wantMusic = false;
+const audio = new Audio(); audio.preload = 'none'; audio.loop = true; audio.src = SRC[0];
+audio.addEventListener('error', () => {
+  if (srcIdx + 1 < SRC.length) { audio.src = SRC[++srcIdx]; if (wantMusic) audio.play().catch(() => {}); return; }
+  session.set('aerosim_music', 'off'); wantMusic = false; musicSw.set(false); musicSw.label('Music (file not found)');
+  console.warn('Aerosim: could not load the music. Tried: ' + SRC.join(', '));
+});
 function startMusic() {
+  wantMusic = true;
   const pos = parseFloat(session.get('aerosim_pos')) || 0;
   if (pos && !audio.currentTime) audio.addEventListener('loadedmetadata', () => { if (pos < audio.duration) audio.currentTime = pos; }, { once: true });
   return audio.play();
 }
 function setMusic(on) {
-  session.set('aerosim_music', on ? 'on' : 'off');
+  session.set('aerosim_music', on ? 'on' : 'off'); wantMusic = on;
   if (!on) { audio.pause(); return; }
-  startMusic().catch(() => { session.set('aerosim_music', 'off'); musicSw.set(false); }); // e.g. file not found
+  startMusic().catch(() => {}); // load failures are reported by the error listener above
 }
 addEventListener('pagehide', () => session.set('aerosim_pos', audio.currentTime));
 if (session.get('aerosim_music') !== 'off') { // on by default; starts at once if allowed, otherwise on the first click, tap or key press
   startMusic().catch(err => {
-    if (err.name !== 'NotAllowedError') { session.set('aerosim_music', 'off'); musicSw.set(false); return; } // e.g. file not found
-    const resume = () => { if (session.get('aerosim_music') !== 'off') startMusic().catch(() => {}); };
+    if (err.name !== 'NotAllowedError') return;
+    const resume = e => { if (wantMusic && !(e.target.closest && e.target.closest('.switches'))) startMusic().catch(() => {}); };
     addEventListener('pointerdown', resume, { once: true }); addEventListener('keydown', resume, { once: true });
   });
 }
 
-function makeSwitch(label, on, onChange) {
+function makeSwitch(label, on, onChange, current) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'sw'; b.setAttribute('role', 'switch');
   b.innerHTML = '<span class="track"><span class="knob"></span></span><span class="lbl"></span>';
   b.querySelector('.lbl').textContent = label;
   const set = v => b.setAttribute('aria-checked', String(v));
   set(on);
-  b.addEventListener('click', () => { const v = b.getAttribute('aria-checked') !== 'true'; set(v); onChange(v); });
-  return { el: b, set };
+  b.addEventListener('click', () => { const v = current ? !current() : b.getAttribute('aria-checked') !== 'true'; set(v); onChange(v); });
+  return { el: b, set, label: t => { b.querySelector('.lbl').textContent = t; } };
 }
 const bar = document.createElement('div');
 bar.className = 'switches'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Site settings');
 const themeSw = makeSwitch('Christmas theme', root.dataset.theme === 'christmas', v => setTheme(v ? 'christmas' : 'normal'));
-const musicSw = makeSwitch('Music', session.get('aerosim_music') !== 'off', setMusic);
+const musicSw = makeSwitch('Music', session.get('aerosim_music') !== 'off', setMusic, () => !audio.paused);
 bar.append(themeSw.el, musicSw.el);
 document.body.appendChild(bar);
 
@@ -118,7 +128,7 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
 const form = document.getElementById('signup');
 if (form) {
   const msg = document.getElementById('msg'), btn = form.querySelector('button');
-  if (!cfg.ENDPOINT) document.getElementById('demo').hidden = false;
+  if (!hasEndpoint) document.getElementById('demo').hidden = false;
   if (cfg.PASSWORD_MODE === 'plain') document.getElementById('testnote').hidden = false;
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   async function hashPassword(pw) {
@@ -134,15 +144,22 @@ if (form) {
     if (pw !== form.confirm.value) { msg.textContent = 'The passwords do not match. Re-enter them.'; return; }
     msg.textContent = ''; btn.disabled = true; btn.textContent = 'Signing up…';
     try {
-      if (cfg.ENDPOINT) { // the email and password are always saved first; the code email only follows if verify is true
+      if (hasEndpoint) { // the email and password are always saved first; the code email only follows if verify is true
         const data = cfg.PASSWORD_MODE === 'plain' ? { email, password: pw } : { email, ...(await hashPassword(pw)) };
         data.verify = verifyOn;
-        await fetch(cfg.ENDPOINT, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(data) });
+        const res = await fetch(cfg.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(data) });
+        const out = (await res.text()).trim();
+        if (out === 'bad email' || out === 'exists') {
+          msg.textContent = out === 'exists' ? 'This email has already signed up.' : 'Enter a valid email address.';
+          btn.disabled = false; btn.textContent = 'Sign up'; return;
+        }
+        if (out !== 'ok') throw new Error('Unexpected reply from the script: ' + out.slice(0, 300));
       }
       session.set('aerosim_email', email);
       location.href = verifyOn ? 'verify.html' : 'thanks.html';
     } catch (err) {
-      msg.textContent = 'Sign-up failed. Check your connection and try again.';
+      console.error('Aerosim sign-up failed. Check ENDPOINT in config.js and that the Web app access is "Anyone".', err);
+      msg.textContent = 'We could not complete your sign-up right now. Please try again later.';
       btn.disabled = false; btn.textContent = 'Sign up';
     }
   });
@@ -154,12 +171,12 @@ if (vform) {
   if (!verifyOn) location.replace('thanks.html');
   const vmsg = document.getElementById('vmsg'), vbtn = vform.querySelector('button');
   vform.email.value = session.get('aerosim_email') || '';
-  if (!cfg.ENDPOINT) document.getElementById('demo').hidden = false;
+  if (!hasEndpoint) document.getElementById('demo').hidden = false;
   vform.addEventListener('submit', e => {
     e.preventDefault();
     const code = vform.code.value.trim(), email = vform.email.value.trim();
     if (!/^\d{6}$/.test(code)) { vmsg.textContent = 'Enter the 6-digit code from the email.'; return; }
-    if (!cfg.ENDPOINT) { location.href = 'thanks.html'; return; } // demo mode: nothing is checked
+    if (!hasEndpoint) { location.href = 'thanks.html'; return; } // demo mode: nothing is checked
     vmsg.textContent = ''; vbtn.disabled = true;
     const cb = 'aerosimCb' + Date.now(), tag = document.createElement('script');
     const done = () => { delete window[cb]; tag.remove(); vbtn.disabled = false; };
@@ -171,6 +188,24 @@ if (vform) {
 }
 
 // ---------- scroll reveal: sections fade and slide in as they scroll into view ----------
+document.documentElement.classList.add('js');
+(function () {
+  const items = [];
+  document.querySelectorAll('.row').forEach(r => {
+    const flip = r.classList.contains('flip'), c = r.querySelector('.copy'), m = r.querySelector('.media');
+    if (c) items.push([c, flip ? 'from-right' : 'from-left', 0]);
+    if (m) items.push([m, flip ? 'from-left' : 'from-right', .15]);
+  });
+  document.querySelectorAll('.wrap > h2, .card, .hero-copy').forEach(e => items.push([e, '', 0]));
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es, o) => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); o.unobserve(e.target); }
+  }), { threshold: .15, rootMargin: '0px 0px -6% 0px' }) : null;
+  items.forEach(([el, dir, delay]) => {
+    el.classList.add('reveal'); if (dir) el.classList.add(dir);
+    el.style.transitionDelay = delay + 's';
+    if (io) io.observe(el); else el.classList.add('in');
+  });
+})();
 document.documentElement.classList.add('js');
 (function () {
   const items = [];
